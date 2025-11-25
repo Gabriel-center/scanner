@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Scanner de Produtos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Estilos bem simples e focados em mobile -->
+  <style>
+    :root {
+      --bg: #08090b;
+      --card: #15171c;
+      --accent: #4ade80;
+      --accent-soft: rgba(74, 222, 128, 0.15);
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --danger: #f97373;
+      --border: #1f2933;
+      --radius-lg: 18px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { background: radial-gradient(circle at top, #111827 0, #020617 55%); color: var(--text); min-height: 100vh; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    header { padding: 4px 4px 0; }
+    header h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0.02em; }
+    header p { margin-top: 2px; font-size: 0.8rem; color: var(--muted); }
+    main { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+    #scanner { background: linear-gradient(135deg, rgba(15,23,42,0.98), rgba(8,47,35,0.9)); border-radius: 20px; padding: 10px; border: 1px solid rgba(148, 163, 184, 0.15); box-shadow: 0 18px 40px rgba(15,23,42,0.9); }
+    #scanner-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    #scanner-header h2 { font-size: 0.95rem; font-weight: 550; }
+    #scanner-header small { font-size: 0.7rem; color: var(--muted); }
+    #camera-container { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.25); background: radial-gradient(circle at center, #020617, #020617 40%, #0b1120); height: 210px; margin-bottom: 8px; }
+    #camera { width: 100%; height: 100%; }
+    #camera-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    #camera-overlay-inner { width: 70%; max-width: 280px; height: 32%; border-radius: 12px; border: 2px solid rgba(74, 222, 128, 0.85); box-shadow: 0 0 25px rgba(74, 222, 128, 0.35); position: relative; }
+    #camera-overlay-inner::before, #camera-overlay-inner::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px dashed rgba(148, 163, 184, 0.4); margin: 4px; opacity: 0.7; }
+    #scan-hint { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; color: var(--muted); background: rgba(15, 23, 42, 0.85); padding: 4px 8px; border-radius: 999px; backdrop-filter: blur(8px); }
+    #controls { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+    button { border: none; cursor: pointer; font-size: 0.8rem; }
+    #toggle-scanner { flex: 1; padding: 8px 10px; border-radius: 999px; background: var(--accent); color: #052e16; font-weight: 600; box-shadow: 0 10px 25px rgba(74, 222, 128, 0.4); transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.1s ease; }
+    #toggle-scanner.scanning { background: #22c55e; }
+    #toggle-scanner:active { transform: translateY(1px); box-shadow: 0 6px 16px rgba(74, 222, 128, 0.32); }
+    #clear-list { padding: 7px 10px; border-radius: 999px; background: rgba(15,23,42,0.9); color: var(--muted); border: 1px solid rgba(148, 163, 184, 0.25); font-size: 0.7rem; }
+    #status { font-size: 0.7rem; color: var(--muted); min-height: 1.2em; }
+    #status strong { color: var(--accent); font-weight: 600; }
+    #results { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+    #results-header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; }
+    #results-header h2 { font-size: 0.9rem; font-weight: 550; }
+    #results-header small { font-size: 0.7rem; color: var(--muted); }
+    #products-list { margin-top: 6px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-bottom: 8px; }
+    .product-card { background: var(--card); border-radius: var(--radius-lg); padding: 9px 10px; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(15,23,42,0.7); display: flex; flex-direction: column; gap: 6px; }
+    .product-header { display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; }
+    .product-main { flex: 1; min-width: 0; }
+    .product-title { font-size: 0.9rem; font-weight: 550; line-height: 1.2; }
+    .product-brand { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+    .product-barcode { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .product-from { font-size: 0.7rem; margin-top: 2px; color: var(--accent); background: var(--accent-soft); display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px; }
+    .pill { font-size: 0.65rem; color: var(--muted); border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.35); padding: 2px 6px; white-space: nowrap; }
+    .product-extra { font-size: 0.72rem; color: var(--muted); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 2px; }
+    .detail-row { display: flex; gap: 4px; }
+    .detail-label { font-weight: 500; color: #e5e7eb; }
+    .detail-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    details.product-apis { margin-top: 4px; border-radius: 12px; background: rgba(15,23,42,0.9); border: 1px dashed rgba(148, 163, 184, 0.4); padding: 4px 6px; }
+    details.product-apis summary { list-style: none; cursor: pointer; font-size: 0.7rem; color: var(--muted); outline: none; }
+    details.product-apis summary::-webkit-details-marker { display: none; }
+    .summary-label { display: inline-flex; align-items: center; gap: 4px; }
+    .summary-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+    .apis-container { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+    .api-result { font-size: 0.7rem; padding: 3px 5px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.3); }
+    .api-result.ok { border-color: rgba(74, 222, 128, 0.6); background: rgba(22, 163, 74, 0.12); }
+    .api-result.fail { border-color: rgba(248, 113, 113, 0.6); background: rgba(248, 113, 113, 0.08); color: var(--danger); }
+    .api-result strong { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header><h1>Scanner de produtos</h1><p>Escaneie o código de barras e eu tento descobrir o nome para você.</p></header>
+  <main>
+    <section id="scanner">
+      <div id="scanner-header"><div><h2>Câmera</h2><small>Aponte o código para o retângulo.</small></div><small id="camera-status">Parado</small></div>
+      <div id="camera-container"><div id="camera"></div><div id="camera-overlay"><div id="camera-overlay-inner"></div><div id="scan-hint">Aproxime o código EAN/UPC aqui</div></div></div>
+      <div id="controls"><button id="toggle-scanner">Iniciar scanner</button><button id="clear-list">Limpar lista</button></div>
+      <p id="status"></p>
+    </section>
+    <section id="results"><div id="results-header"><h2>Produtos lidos</h2><small id="counter">0 itens</small></div><div id="products-list"></div></section>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+  <script>
+    let scanning=false,lastCode=null,lastScanTime=0;const SCAN_COOLDOWN_MS=2500,statusEl=document.getElementById("status"),toggleBtn=document.getElementById("toggle-scanner"),clearBtn=document.getElementById("clear-list"),productsList=document.getElementById("products-list"),counterEl=document.getElementById("counter"),cameraStatusEl=document.getElementById("camera-status");let totalItems=0;
+    function setStatus(m,e){statusEl.textContent=m||"";statusEl.style.color=e?"#f97373":"#9ca3af";}
+    function setCameraStatus(m){cameraStatusEl.textContent=m;}
+    function escapeHtml(s){return s?String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"):"";}
+    function formatDetails(d){if(!d)return"";let a=[];function add(l,v){if(!v)return;let t=String(v).trim();if(!t)return;a.push('<div class="detail-row"><span class="detail-label">'+escapeHtml(l)+':</span><span class="detail-value">'+escapeHtml(t)+'</span></div>')}add("Categoria",d.categoria||d.category);add("Quantidade",d.quantidade||d.quantity);add("Origem",d.origem||d.countries);add("Ingredientes",d.ingredientes||d.ingredients);add("Notas",d.notas||d.notes);return a.join("")}
+    function updateCounter(){counterEl.textContent=totalItems+(totalItems===1?" item":" itens")}
+    function renderProductCard(code,chosen,apiId,perApi){totalItems++;updateCounter();const card=document.createElement("article");card.className="product-card";const map={openfoodfacts:"Open Food Facts",openbeautyfacts:"Open Beauty Facts",openproductfacts:"Open Product Facts"};let label=apiId?(map[apiId]||apiId):null;const mainHtml='<div class="product-header"><div class="product-main"><div class="product-title">'+escapeHtml(chosen.name||"(sem nome)")+'</div>'+(chosen.brand?'<div class="product-brand">'+escapeHtml(chosen.brand)+'</div>':"")+'<div class="product-barcode">Código: '+escapeHtml(code)+'</div>'+(label?'<div class="product-from">Encontrado em '+escapeHtml(label)+'</div>':'<div class="product-from" style="background: rgba(148,163,184,0.12); color:#e5e7eb;">Nenhuma API identificou o produto</div>')+'</div></div>';const extraHtml='<div class="product-extra">'+formatDetails(chosen.details||{})+'</div>';const apiHtml=Object.keys(perApi).map(id=>{const r=perApi[id],lbl=map[id]||id;if(r.ok&&r.product){const p=r.product,n=p.name||"(sem nome)",b=p.brand?` (${p.brand})`:"";return `<div class="api-result ok"><strong>${escapeHtml(lbl)}</strong>: ${escapeHtml(n+b)}</div>`}else{return `<div class="api-result fail"><strong>${escapeHtml(lbl)}</strong>: ${escapeHtml(r.error||"Sem dados")}</div>`}}).join("");const det='<details class="product-apis"><summary><span class="summary-label"><span class="summary-dot"></span>Ver resultados de cada API</span></summary><div class="apis-container">'+apiHtml+"</div></details>";card.innerHTML=mainHtml+extraHtml+det;productsList.insertBefore(card,productsList.firstChild);}
+    async function lookupProduct(code){
+      const apis=[
+        {id:"openfoodfacts",label:"Open Food Facts",type:"food",url:c=>`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(c)}.json`,parse:d=>{if(!d||d.status!==1||!d.product)return null;const p=d.product;return{name:p.product_name||p.generic_name||"",brand:p.brands||"",details:{categoria:p.categories||"",quantidade:p.quantity||"",origem:p.countries||"",ingredientes:p.ingredients_text||""}}}},
+        {id:"openbeautyfacts",label:"Open Beauty Facts",type:"beauty",url:c=>`https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(c)}.json`,parse:d=>{if(!d)return null;const p=d.product||d;if(!p)return null;if(!p.product_name&&!p.generic_name&&!p.brands)return null;return{name:p.product_name||p.generic_name||"",brand:p.brands||"",details:{categoria:p.categories||"",ingredientes:p.ingredients_text||"",origem:p.countries||""}}}},
+        {id:"openproductfacts",label:"Open Product Facts",type:"general",url:c=>`https://world.openproductsfacts.org/api/v0/product/${encodeURIComponent(c)}.json`,parse:d=>{if(!d||d.status!==1||!d.product)return null;const p=d.product;return{name:p.product_name||p.generic_name||"",brand:p.brands||"",details:{categoria:p.categories||"",origem:p.countries||""}}}}
+      ];
+      const perApi={};let chosen=null,apiId=null;
+      for(const api of apis){
+        try{
+          const r=await fetch(api.url(code));if(!r.ok){perApi[api.id]={ok:false,error:"HTTP "+r.status};continue;}
+          const j=await r.json(),p=api.parse(j);
+          if(p){perApi[api.id]={ok:true,product:p};if(!chosen)chosen=p,apiId=api.id;}
+          else perApi[api.id]={ok:false,error:"Produto não encontrado"};
+        }catch(e){perApi[api.id]={ok:false,error:"Erro: "+(e.message||e)}}
+      }
+      if(!chosen){chosen={name:"Produto não identificado",brand:"",details:{notas:"Nenhuma API retornou dados."}}}
+      renderProductCard(code,chosen,apiId,perApi);
+    }
+    function onDetected(d){
+      if(!d||!d.codeResult||!d.codeResult.code)return;
+      const code=d.codeResult.code.trim(),now=Date.now();
+      if(!code)return;
+      if(code===lastCode&&now-lastScanTime<SCAN_COOLDOWN_MS)return;
+      lastCode=code;lastScanTime=now;
+      setStatus("Código lido: "+code+". Buscando produto...");
+      lookupProduct(code).then(()=>setStatus("Produto adicionado à lista.")).catch(e=>setStatus("Erro: "+e.message,true));
+    }
+    function startScanner(){
+      if(scanning)return;
+      if(!window.Quagga){setStatus("QuaggaJS não carregado.",true);return;}
+      scanning=true;toggleBtn.textContent="Parar scanner";toggleBtn.classList.add("scanning");setCameraStatus("Ligado");
+      Quagga.init({inputStream:{name:"Live",type:"LiveStream",target:document.querySelector("#camera"),constraints:{facingMode:"environment",aspectRatio:{min:1,max:2}}},decoder:{readers:["ean_reader","ean_13_reader","upc_reader","upc_e_reader"]},locate:true},e=>{
+        if(e){setStatus("Erro ao iniciar câmera: "+e.message,true);scanning=false;toggleBtn.textContent="Iniciar scanner";toggleBtn.classList.remove("scanning");setCameraStatus("Erro");return;}
+        Quagga.start();setStatus("Scanner ligado.");Quagga.onDetected(onDetected);
+      });
+    }
+    function stopScanner(){
+      if(!scanning)return;
+      scanning=false;toggleBtn.textContent="Iniciar scanner";toggleBtn.classList.remove("scanning");setCameraStatus("Parado");
+      try{Quagga.offDetected(onDetected);Quagga.stop();}catch(e){}
+      setStatus("Scanner desligado.");
+    }
+    toggleBtn.addEventListener("click",()=>scanning?stopScanner():startScanner());
+    clearBtn.addEventListener("click",()=>{productsList.innerHTML="";totalItems=0;updateCounter();setStatus("Lista limpa.")});
+    updateCounter();
+  </script>
+</body>
+</html>
